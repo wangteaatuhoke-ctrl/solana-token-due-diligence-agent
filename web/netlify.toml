@@ -1,0 +1,7 @@
+# Long Tail web version — deploy this `web/` folder as its own Netlify site.
+# Set env vars in Netlify UI (Site settings > Environment variables):
+#   COINGECKO_API_KEY = Analyst key from email (server-side only, never in repo)
+#   COINGECKO_PLAN    = pro
+[build]
+  publish = "public"
+  functions = "netlify/functions"

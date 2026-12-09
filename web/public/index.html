@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solana Token Due-Diligence Agent — Long Tail</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem;line-height:1.5;color:#111}
+  input{width:100%;padding:.6rem;font-size:1rem;box-sizing:border-box}
+  button{padding:.55rem 1rem;margin:.4rem .3rem 0 0;cursor:pointer}
+  table{border-collapse:collapse;width:100%;margin-top:1rem}
+  td,th{border:1px solid #ccc;padding:.35rem .5rem;text-align:left;font-size:.92rem}
+  .score{font-size:2rem;font-weight:700}
+  .err{color:#b00020}.muted{color:#555;font-size:.9rem}
+</style>
+</head>
+<body>
+<h1>Solana Token Due-Diligence Agent</h1>
+<p>Tempel alamat mint token Solana. Agen menarik data onchain live dari
+CoinGecko API dan mengembalikan memo risiko yang bisa dijelaskan:
+likuiditas, volume, FDV, umur pool, konsentrasi holder, mint/freeze
+authority, GT Score — tiap faktor dengan poin dan alasannya.
+Read-only: tanpa wallet, tanpa signing, tanpa trading.</p>
+<input id="addr" placeholder="Alamat mint Solana, mis. So11111111111111111111111111111111111111112">
+<div>
+  <button id="go">Analisa live</button>
+  <button data-mock="established">Contoh: mapan (mock)</button>
+  <button data-mock="risky-new">Contoh: berisiko (mock)</button>
+  <button data-mock="sparse">Contoh: data tipis (mock)</button>
+</div>
+<div id="out"></div>
+<p class="muted">Skor risiko adalah perhitungan agen ini, BUKAN field CoinGecko.
+Data pasar oleh <strong>CoinGecko</strong>. Bukan nasihat keuangan.
+Mode mock memakai data contoh berlabel, bukan data pasar nyata.</p>
+<script>
+const out = document.getElementById('out');
+const money = v => v == null ? 'unknown' : v < 0.01 ? '$' + v.toPrecision(3)
+  : '$' + Math.round(v).toLocaleString('en-US');
+async function run(qs) {
+  out.innerHTML = '<p>Menganalisa…</p>';
+  try {
+    const r = await fetch('/.netlify/functions/analyze?' + qs);
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    const d = j.token, s = j.score;
+    out.innerHTML =
+      '<h2>' + (d.name || '?') + ' (' + (d.symbol || '?') + ')</h2>' +
+      '<p class="muted">Mint (Solana): <code>' + d.address + '</code><br>Sumber: ' + j.source + '</p>' +
+      '<p>Harga ' + money(d.price_usd) + ' · Market cap ' + money(d.market_cap_usd) +
+      ' · FDV ' + money(d.fdv_usd) + '<br>Likuiditas ' + money(d.liquidity_usd) +
+      ' · Volume 24j ' + money(d.volume_24h_usd) + ' · Pool terdeteksi ' + d.pool_count +
+      '<br>Holder ' + (d.holder_count ?? 'unknown') + ' · Top-10 ' +
+      (d.top10_holder_pct == null ? 'unknown' : d.top10_holder_pct.toFixed(1) + '%') + '</p>' +
+      '<p class="score">Skor risiko: ' + (s.risk_score ?? '?') + '/100</p>' +
+      '<p>Keyakinan data ' + s.confidence_pct + '% — <strong>' + s.verdict + '</strong></p>' +
+      '<table><tr><th>Faktor</th><th>Poin</th><th>Alasan</th></tr>' +
+      s.factors.map(f => '<tr><td>' + f.factor + '</td><td>' + f.points + '/' + f.max +
+        '</td><td>' + f.why + '</td></tr>').join('') + '</table>';
+  } catch (e) {
+    out.innerHTML = '<p class="err">' + e.message + '</p>';
+  }
+}
+document.getElementById('go').onclick = () =>
+  run('address=' + encodeURIComponent(document.getElementById('addr').value.trim()));
+document.querySelectorAll('[data-mock]').forEach(b =>
+  b.onclick = () => run('mock=' + b.dataset.mock));
+</script>
+</body>
+</html>
